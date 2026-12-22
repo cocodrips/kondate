@@ -32,13 +32,17 @@ h1 { font-size: 18px; margin: 0; }
 }
 #edit[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
 
-#board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 0 8px 8px; }
+#board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 8px; padding: 0 8px 8px; }
 .col { min-width: 0; }
-.col h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 2px 4px 4px; }
+#board h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 2px 4px 4px; }
 ul { list-style: none; margin: 0; padding: 0; }
-.group { font-size: 11px; color: var(--muted); margin: 6px 4px 3px; }
-.group.stock { color: var(--stock); }
-.group.today { color: #a5701a; font-weight: 600; }
+.tier {
+  grid-column: 1 / -1; font-size: 11px; font-weight: 600; color: var(--muted);
+  border-top: 1px solid #d3cdc2; padding: 5px 4px 0; margin-top: 2px;
+}
+.tier.today { color: #a5701a; border-top: 0; margin-top: 0; padding-top: 0; }
+.tier.stock { color: var(--stock); }
+.cell { min-width: 0; }
 
 .item {
   display: flex; height: 38px; margin-bottom: 4px;

@@ -88,16 +88,21 @@ function itemRow(dish, status) {
   ]);
 }
 
-function viewColumn(category, now) {
-  const { selected, frozen, fresh } = arrange(state.dishes, category, now);
-  const list = el("ul");
-  if (selected.length) list.append(el("li", { className: "group today", textContent: "今日つくる" }));
-  for (const d of selected) list.append(itemRow(d, "today"));
-  if (frozen.length) list.append(el("li", { className: "group stock", textContent: "在庫あり" }));
-  for (const d of frozen) list.append(itemRow(d, "stock"));
-  if (fresh.length) list.append(el("li", { className: "group", textContent: "在庫なし" }));
-  for (const d of fresh) list.append(itemRow(d, "none"));
-  return list;
+// 左右＝主菜｜副菜、上下＝今日つくる／在庫あり／在庫なし。段の高さを左右でそろえる
+const TIERS = [
+  ["today", "今日つくる", "selected"],
+  ["stock", "在庫あり", "frozen"],
+  ["none", "在庫なし", "fresh"],
+];
+
+function viewGrid(now) {
+  const lists = CATEGORIES.map(({ key }) => arrange(state.dishes, key, now));
+  const cells = CATEGORIES.map(({ label }) => el("h2", { textContent: label }));
+  for (const [status, label, field] of TIERS) {
+    cells.push(el("div", { className: `tier ${status}`, textContent: label }));
+    for (const l of lists) cells.push(el("ul", { className: "cell" }, l[field].map((d) => itemRow(d, status))));
+  }
+  return cells;
 }
 
 function statusButtons(d, now) {
@@ -135,9 +140,9 @@ function render() {
   if (!state) return;
   const now = Date.now();
   board.replaceChildren(
-    ...CATEGORIES.map(({ key, label }) =>
-      el("section", { className: "col" }, [el("h2", { textContent: label }), editing ? editColumn(key, now) : viewColumn(key, now)]),
-    ),
+    ...(editing
+      ? CATEGORIES.map(({ key, label }) => el("section", { className: "col" }, [el("h2", { textContent: label }), editColumn(key, now)]))
+      : viewGrid(now)),
   );
   tools.hidden = !editing;
   editButton.setAttribute("aria-pressed", String(editing));
