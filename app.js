@@ -1,4 +1,4 @@
-import { CATEGORIES, STORAGE_KEY, arrange, initialState, newDish, parseState, toggleSelect } from "./logic.js";
+import { CATEGORIES, STORAGE_KEY, arrange, initialState, newDish, parseState, setStatus, statusOf, toggleSelect, useUp } from "./logic.js";
 
 const board = document.getElementById("board");
 const banner = document.getElementById("banner");
@@ -25,6 +25,47 @@ function updateDish(id, fn) {
   render();
 }
 
+// ---- 元に戻す（直前の1件だけ。保存はしない） ----
+
+const STATUS = [
+  ["today", "今日"],
+  ["stock", "在庫"],
+  ["none", "なし"],
+];
+const STATUS_LABEL = { today: "今日つくる", stock: "在庫あり", none: "在庫なし" };
+const undoBar = document.getElementById("undo-bar");
+const undoText = document.getElementById("undo-text");
+let lastAction = null;
+let undoTimer = null;
+
+function hideUndo() {
+  lastAction = null;
+  undoBar.hidden = true;
+  clearTimeout(undoTimer);
+}
+
+/** 1回の操作：変更前を覚えてから更新し、元に戻すバーを出す */
+function act1(id, fn) {
+  const before = state.dishes.find((d) => d.id === id);
+  if (!before) return;
+  updateDish(id, fn);
+  const after = state.dishes.find((d) => d.id === id);
+  const was = statusOf(before, Date.now());
+  const now = statusOf(after, Date.now());
+  lastAction = { id, before };
+  undoText.textContent = was === "today" && now !== "today" ? `${after.name}：取り消し` : `${after.name} → ${STATUS_LABEL[now]}`;
+  undoBar.hidden = false;
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(hideUndo, 8000);
+}
+
+document.getElementById("undo").addEventListener("click", () => {
+  if (!lastAction) return;
+  const { id, before } = lastAction;
+  hideUndo();
+  updateDish(id, () => before);
+});
+
 async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
@@ -37,20 +78,13 @@ async function copyText(text) {
 
 // ---- 描画 ----
 
-function itemRow(dish, selected) {
+function itemRow(dish, status) {
   const name = el("button", { type: "button", className: "name", textContent: dish.name, dataset: { act: "select", id: dish.id } });
-  // 今日つくる料理には冷凍の印を出さない（12時間後に「冷凍あり」へ移る）
-  if (selected) return el("li", { className: "item sel" }, [name]);
+  if (status === "today") return el("li", { className: "item sel" }, [name]);
+  if (status === "none") return el("li", { className: "item" }, [name]);
   return el("li", { className: "item" }, [
     name,
-    el("button", {
-      type: "button",
-      className: "frz",
-      textContent: dish.frozen ? "❄\uFE0E" : "○",
-      ariaLabel: dish.frozen ? "冷凍あり" : "冷凍なし",
-      ariaPressed: String(dish.frozen),
-      dataset: { act: "frozen", id: dish.id },
-    }),
+    el("button", { type: "button", className: "used", textContent: "✕", ariaLabel: "使い切った", dataset: { act: "used", id: dish.id } }),
   ]);
 }
 
@@ -58,12 +92,23 @@ function viewColumn(category, now) {
   const { selected, frozen, fresh } = arrange(state.dishes, category, now);
   const list = el("ul");
   if (selected.length) list.append(el("li", { className: "group today", textContent: "今日つくる" }));
-  for (const d of selected) list.append(itemRow(d, true));
-  if (frozen.length) list.append(el("li", { className: "group frozen", textContent: "❄\uFE0E 冷凍あり" }));
-  for (const d of frozen) list.append(itemRow(d, false));
-  if (fresh.length) list.append(el("li", { className: "group", textContent: "冷凍なし" }));
-  for (const d of fresh) list.append(itemRow(d, false));
+  for (const d of selected) list.append(itemRow(d, "today"));
+  if (frozen.length) list.append(el("li", { className: "group stock", textContent: "在庫あり" }));
+  for (const d of frozen) list.append(itemRow(d, "stock"));
+  if (fresh.length) list.append(el("li", { className: "group", textContent: "在庫なし" }));
+  for (const d of fresh) list.append(itemRow(d, "none"));
   return list;
+}
+
+function statusButtons(d, now) {
+  const cur = statusOf(d, now);
+  return el(
+    "div",
+    { className: "status" },
+    STATUS.map(([key, label]) =>
+      el("button", { type: "button", textContent: label, ariaPressed: String(cur === key), dataset: { act: "status", status: key, id: d.id } }),
+    ),
+  );
 }
 
 function editColumn(category, now) {
@@ -73,6 +118,7 @@ function editColumn(category, now) {
     list.append(
       el("li", { className: "edit-row" }, [
         el("input", { value: d.name, ariaLabel: "料理名", dataset: { act: "rename", id: d.id } }),
+        statusButtons(d, now),
         el("button", { type: "button", className: "del", textContent: "×", ariaLabel: "削除", dataset: { act: "delete", id: d.id } }),
       ]),
     );
@@ -103,8 +149,17 @@ board.addEventListener("click", (e) => {
   const target = e.target.closest("[data-act]");
   if (!target) return;
   const { act, id } = target.dataset;
-  if (act === "select") updateDish(id, (d) => toggleSelect(d, Date.now()));
-  if (act === "frozen") updateDish(id, (d) => ({ ...d, frozen: !d.frozen }));
+  if (act === "select") act1(id, (d) => toggleSelect(d, Date.now()));
+  if (act === "used") act1(id, useUp);
+  if (act === "status") {
+    const dish = state.dishes.find((d) => d.id === id);
+    if (dish) {
+      Object.assign(dish, setStatus(dish, target.dataset.status, Date.now()));
+      save();
+      // 名前の入力欄を消さないよう、ボタンの表示だけ更新する
+      for (const b of target.parentElement.children) b.ariaPressed = String(b === target);
+    }
+  }
   if (act === "delete") {
     const dish = state.dishes.find((d) => d.id === id);
     if (dish && window.confirm(`「${dish.name}」を削除しますか？`)) {
@@ -146,6 +201,7 @@ board.addEventListener("keydown", (e) => {
 editButton.addEventListener("click", () => {
   if (!state) return;
   editing = !editing;
+  hideUndo();
   render();
 });
 

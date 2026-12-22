@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HIGHLIGHT_MS, arrange, initialState, isHighlighted, newDish, parseState, toggleSelect } from "../logic.js";
+import { HIGHLIGHT_MS, arrange, initialState, isHighlighted, newDish, parseState, setStatus, statusOf, toggleSelect, useUp } from "../logic.js";
 
 const NOW = Date.UTC(2026, 11, 22, 12, 0, 0);
 const HOUR = 60 * 60 * 1000;
@@ -82,4 +82,22 @@ test("parseState：壊れていたら ok:false（初期データで上書きし�
   assert.equal(parseState("{broken").ok, false);
   assert.equal(parseState(JSON.stringify({ version: 2, dishes: [] })).ok, false);
   assert.equal(parseState(JSON.stringify({ version: 1, dishes: [{ name: "x" }] })).ok, false);
+});
+
+test("✗（使い切った）で在庫なしになる", () => {
+  const d = useUp(dish("x", { frozen: true, lastSelectedAt: NOW - 48 * HOUR }));
+  assert.equal(d.frozen, false);
+  assert.equal(d.lastSelectedAt, NOW - 48 * HOUR);
+  assert.equal(statusOf(d, NOW), "none");
+});
+
+test("編集モードで状態を直接選べる", () => {
+  const base = dish("x", { frozen: false, lastSelectedAt: NOW - 48 * HOUR });
+  const today = setStatus(base, "today", NOW);
+  assert.equal(statusOf(today, NOW), "today");
+  const stock = setStatus(today, "stock", NOW);
+  assert.equal(statusOf(stock, NOW), "stock");
+  assert.equal(stock.lastSelectedAt, NOW - HIGHLIGHT_MS);
+  assert.equal(statusOf(setStatus(stock, "none", NOW), NOW), "none");
+  assert.equal(setStatus(base, "stock", NOW).lastSelectedAt, NOW - 48 * HOUR);
 });

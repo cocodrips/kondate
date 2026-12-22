@@ -96,3 +96,26 @@ export function parseState(raw) {
     state: { version: 1, dishes: data.dishes.map((d) => ({ ...d, undo: d.undo ?? null })) },
   };
 }
+
+/** 在庫ありの ✗：使い切った → 在庫なし */
+export function useUp(dish) {
+  return { ...dish, frozen: false, undo: null };
+}
+
+/**
+ * 編集モードで状態を直接選ぶ。today / stock / none
+ * 今日を外すときは lastSelectedAt を12時間前にずらす（並び順をなるべく変えない）。
+ */
+export function setStatus(dish, status, now) {
+  if (status === "today") {
+    if (isHighlighted(dish, now)) return { ...dish, frozen: true };
+    return { ...dish, lastSelectedAt: now, frozen: true, undo: { lastSelectedAt: dish.lastSelectedAt, frozen: dish.frozen } };
+  }
+  const lastSelectedAt = isHighlighted(dish, now) ? now - HIGHLIGHT_MS : dish.lastSelectedAt;
+  return { ...dish, lastSelectedAt, frozen: status === "stock", undo: null };
+}
+
+export function statusOf(dish, now) {
+  if (isHighlighted(dish, now)) return "today";
+  return dish.frozen ? "stock" : "none";
+}
