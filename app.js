@@ -38,8 +38,11 @@ async function copyText(text) {
 // ---- 描画 ----
 
 function itemRow(dish, selected) {
-  return el("li", { className: selected ? "item sel" : "item" }, [
-    el("button", { type: "button", className: "name", textContent: dish.name, dataset: { act: "select", id: dish.id } }),
+  const name = el("button", { type: "button", className: "name", textContent: dish.name, dataset: { act: "select", id: dish.id } });
+  // 今日つくる料理には冷凍の印を出さない（12時間後に「冷凍あり」へ移る）
+  if (selected) return el("li", { className: "item sel" }, [name]);
+  return el("li", { className: "item" }, [
+    name,
     el("button", {
       type: "button",
       className: "frz",
@@ -54,6 +57,7 @@ function itemRow(dish, selected) {
 function viewColumn(category, now) {
   const { selected, frozen, fresh } = arrange(state.dishes, category, now);
   const list = el("ul");
+  if (selected.length) list.append(el("li", { className: "group today", textContent: "今日つくる" }));
   for (const d of selected) list.append(itemRow(d, true));
   if (frozen.length) list.append(el("li", { className: "group frozen", textContent: "❄\uFE0E 冷凍あり" }));
   for (const d of frozen) list.append(itemRow(d, false));
