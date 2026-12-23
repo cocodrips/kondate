@@ -8,10 +8,10 @@ export const CATEGORIES = [
 ];
 
 const INITIAL = [
+  ["main", "唐揚げ"],
   ["main", "ハンバーグ"],
-  ["main", "鶏つくね"],
-  ["main", "ささみの唐揚げ"],
-  ["side", "切り干し大根"],
+  ["side", "ポテトサラダ"],
+  ["side", "ほうれん草のおひたし"],
 ];
 
 export function newId() {

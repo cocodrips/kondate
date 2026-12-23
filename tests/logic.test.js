@@ -67,7 +67,7 @@ test("parseState：未保存なら初期データ", () => {
   assert.equal(r.ok, true);
   assert.deepEqual(
     r.state.dishes.map((d) => `${d.category}:${d.name}`),
-    ["main:ハンバーグ", "main:鶏つくね", "main:ささみの唐揚げ", "side:切り干し大根"],
+    ["main:唐揚げ", "main:ハンバーグ", "side:ポテトサラダ", "side:ほうれん草のおひたし"],
   );
 });
 

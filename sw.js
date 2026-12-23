@@ -1,5 +1,5 @@
 // オフライン用。ファイルを変えたら CACHE の番号を上げる（古いキャッシュは activate で消える）
-const CACHE = "kondate-v5";
+const CACHE = "kondate-v6";
 const ASSETS = [
   "./",
   "./index.html",
