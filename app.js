@@ -45,7 +45,7 @@ function hideUndo() {
 }
 
 /** 1回の操作：変更前を覚えてから更新し、元に戻すバーを出す */
-function act1(id, fn) {
+function act1(id, fn, label) {
   const before = state.dishes.find((d) => d.id === id);
   if (!before) return;
   updateDish(id, fn);
@@ -53,7 +53,7 @@ function act1(id, fn) {
   const was = statusOf(before, Date.now());
   const now = statusOf(after, Date.now());
   lastAction = { id, before };
-  undoText.textContent = was === "today" && now !== "today" ? `${after.name}：取り消し` : `${after.name} → ${STATUS_LABEL[now]}`;
+  undoText.textContent = label ? `${after.name} → ${label}` : was === "today" && now !== "today" ? `${after.name}：取り消し` : `${after.name} → ${STATUS_LABEL[now]}`;
   undoBar.hidden = false;
   clearTimeout(undoTimer);
   undoTimer = setTimeout(hideUndo, 8000);
@@ -80,7 +80,12 @@ async function copyText(text) {
 
 function itemRow(dish, status) {
   const name = el("button", { type: "button", className: "name", textContent: dish.name, dataset: { act: "select", id: dish.id } });
-  if (status === "today") return el("li", { className: "item sel" }, [name]);
+  if (status === "today") {
+    return el("li", { className: "item sel" }, [
+      name,
+      el("button", { type: "button", className: "done", textContent: "✓", ariaLabel: "作った（在庫ありへ）", dataset: { act: "done", id: dish.id } }),
+    ]);
+  }
   if (status === "none") return el("li", { className: "item" }, [name]);
   return el("li", { className: "item" }, [
     name,
@@ -156,6 +161,7 @@ board.addEventListener("click", (e) => {
   const { act, id } = target.dataset;
   if (act === "select") act1(id, (d) => toggleSelect(d, Date.now()));
   if (act === "used") act1(id, useUp);
+  if (act === "done") act1(id, (d) => setStatus(d, "stock", Date.now()), "在庫あり");
   if (act === "status") {
     const dish = state.dishes.find((d) => d.id === id);
     if (dish) {
